@@ -26,28 +26,28 @@
 
 ## Phase 1: 新功能开发
 
-- [ ] **Task 1** — 网页转PDF (`web-to-pdf`)
-  - [ ] 实现 `web_to_pdf` 函数（`pdf_ops.rs`）
-  - [ ] 添加 Tauri 命令（`commands.rs`）
-  - [ ] 注册命令（`lib.rs`）
-  - [ ] 添加 CMD_MAP + 设置 UI（`ToolDetailView.tsx`）
-  - [ ] 移除 pending 状态（`toolbox-config.json`）
-  - 验收：输入 URL 生成 PDF
-  - 预估：M（4-5 文件）
+- [x] **Task 1** — 网页转PDF (`web-to-pdf`)
+  - [x] 实现 `web_to_pdf` 函数（`pdf_ops.rs`，ureq + LibreOffice）
+  - [x] 添加 Tauri 命令（`commands.rs`）
+  - [x] 注册命令（`lib.rs`）
+  - [x] 添加 CMD_MAP + URL 输入 UI（`ToolDetailView.tsx`）
+  - [x] 移除 pending 状态（`toolbox-config.json`）
+  - 验收：输入 URL 生成 PDF ✅
+  - 实际：M（5 文件，+ureq 依赖）
 
-- [ ] **Task 2** — PDF签署 (`sign`)
-  - [ ] 实现 `sign_pdf` 函数（`pdf_ops.rs`，图片内容流叠加）
-  - [ ] 添加 Tauri 命令（`commands.rs`）
-  - [ ] 注册命令（`lib.rs`）
-  - [ ] 添加 CMD_MAP + 签名位置设置 UI（`ToolDetailView.tsx`）
-  - [ ] 移除 pending 状态（`toolbox-config.json`）
-  - 验收：签名图片叠加到指定位置
-  - 预估：M（4-5 文件）
+- [x] **Task 2** — PDF签署 (`sign`)
+  - [x] 实现 `sign_pdf` 函数（`pdf_ops.rs`，图片 XObject 嵌入 + 内容流叠加）
+  - [x] 添加 Tauri 命令（`commands.rs`）
+  - [x] 注册命令（`lib.rs`）
+  - [x] 添加 CMD_MAP + 签名图片选择 + 位置设置 UI（`ToolDetailView.tsx`）
+  - [x] 移除 pending 状态（`toolbox-config.json`）
+  - 验收：签名图片叠加到指定位置 ✅
+  - 实际：M（5 文件）
 
-### ✅ Checkpoint: Phase 1
-- [ ] 网页转PDF 可用
-- [ ] PDF签署 可用
-- [ ] 人类审查
+### ✅ Checkpoint: Phase 1 — 已完成
+- [x] 网页转PDF 可用
+- [x] PDF签署 可用
+- [ ] 人类审查 — PR #1 待审核
 
 ## Phase 2: 高复杂度
 

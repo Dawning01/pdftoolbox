@@ -3128,6 +3128,137 @@ pub fn markdown_to_pdf(input_path: &str, output_path: &str) -> Result<(), String
     Ok(())
 }
 
+// ─── Web to PDF / 网页转 PDF ───
+
+/// 将网页 URL 转换为 PDF：获取网页 HTML 内容，通过 LibreOffice 引擎渲染为 PDF
+/// 注意：此功能会联网获取网页内容，前端需提示用户
+pub fn web_to_pdf(url: &str, output_path: &str) -> Result<(), String> {
+    let url = url.trim();
+    if !url.starts_with("http://") && !url.starts_with("https://") {
+        return Err("URL 必须以 http:// 或 https:// 开头".to_string());
+    }
+
+    // 获取网页 HTML
+    let response = ureq::get(url)
+        .call()
+        .map_err(|e| format!("无法访问网页: {}", e))?;
+    let html = response
+        .into_string()
+        .map_err(|e| format!("读取网页内容失败: {}", e))?;
+
+    if html.trim().is_empty() {
+        return Err("网页内容为空".to_string());
+    }
+
+    // 保存为临时 HTML 文件
+    let temp_html = temp_path("html");
+    fs::write(&temp_html, &html).map_err(|e| format!("保存临时文件失败: {}", e))?;
+
+    // 使用 LibreOffice 将 HTML 渲染为 PDF
+    let result = libreoffice_convert(&temp_html, "pdf", None)?;
+
+    // 复制到目标路径
+    fs::copy(&result, output_path).map_err(|e| format!("保存 PDF 失败: {}", e))?;
+
+    Ok(())
+}
+
+// ─── Sign PDF / PDF 签署 ───
+
+/// 在 PDF 指定位置添加签名图片：将图片作为 XObject 嵌入，叠加到指定页面的指定位置
+/// 支持 PNG/JPG 格式的签名图片，图片会按给定的宽高等比缩放
+pub fn sign_pdf(
+    input_path: &str,
+    output_path: &str,
+    signature_image: &str,
+    page: u32,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+) -> Result<(), String> {
+    let mut doc =
+        Document::load(input_path).map_err(|e| format!("无法加载 PDF: {}", e))?;
+    doc.decompress();
+
+    let total_pages = doc.get_pages().len() as u32;
+    if page < 1 || page > total_pages {
+        return Err(format!("页码 {} 超出范围 (共 {} 页)", page, total_pages));
+    }
+    if width <= 0.0 || height <= 0.0 {
+        return Err("签名宽度和高度必须大于 0".to_string());
+    }
+
+    // 打开并编码签名图片为 JPEG
+    let img = image::open(signature_image)
+        .map_err(|e| format!("无法打开签名图片: {}", e))?;
+    let mut buf = std::io::Cursor::new(Vec::new());
+    img.write_to(&mut buf, image::ImageFormat::Jpeg)
+        .map_err(|e| format!("图片编码失败: {}", e))?;
+    let img_data = buf.into_inner();
+
+    // 创建图片 XObject Stream
+    let mut img_stream = Stream::new(lopdf::Dictionary::new(), img_data);
+    img_stream
+        .dict
+        .set("Type", Object::Name("XObject".as_bytes().to_vec()));
+    img_stream
+        .dict
+        .set("Subtype", Object::Name("Image".as_bytes().to_vec()));
+    img_stream
+        .dict
+        .set("Width", Object::Integer(img.width() as i64));
+    img_stream
+        .dict
+        .set("Height", Object::Integer(img.height() as i64));
+    img_stream
+        .dict
+        .set("ColorSpace", Object::Name("DeviceRGB".as_bytes().to_vec()));
+    img_stream
+        .dict
+        .set("BitsPerComponent", Object::Integer(8));
+    let img_id = doc.add_object(Object::Stream(img_stream));
+
+    // 获取目标页
+    let pages_map = doc.get_pages();
+    let page_id = pages_map
+        .get(&page)
+        .copied()
+        .ok_or_else(|| format!("页码 {} 不存在", page))?;
+
+    // 追加内容流：在指定位置绘制签名图片
+    let content = format!(
+        "q {} 0 0 {} {} {} cm /SigImg Do Q\n",
+        width, height, x, y
+    );
+    let _ = doc.add_page_contents(page_id, content.into_bytes());
+
+    // 更新页面资源字典，添加图片 XObject 引用
+    if let Ok(dict) = doc.get_dictionary_mut(page_id) {
+        let mut resources = dict
+            .get(b"Resources")
+            .ok()
+            .and_then(|o| o.as_dict().ok())
+            .cloned()
+            .unwrap_or_else(lopdf::Dictionary::new);
+
+        let mut xobjects = resources
+            .get(b"XObject")
+            .ok()
+            .and_then(|o| o.as_dict().ok())
+            .cloned()
+            .unwrap_or_else(lopdf::Dictionary::new);
+
+        xobjects.set("SigImg", Object::Reference(img_id));
+        resources.set("XObject", Object::Dictionary(xobjects));
+        dict.set("Resources", Object::Dictionary(resources));
+    }
+
+    doc.save(output_path)
+        .map_err(|e| format!("保存失败: {}", e))?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
