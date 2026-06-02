@@ -1,0 +1,43 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cargo build *)",
+      "Bash(npx tsc *)",
+      "Bash(npm run *)",
+      "Bash(npm install *)",
+      "Bash(cargo test *)",
+      "Bash(cargo check *)",
+      "Read(//d/tmp/pdf-roundtrip/src/**)",
+      "Bash(rm -rf src/main.rs)",
+      "Bash(echo 'fn main\\(\\) { println!\\(\"hello\"\\); }')",
+      "Bash(./target/debug/pdf-roundtrip.exe)",
+      "Bash(./target/release/font-strip.exe)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"process.stdin.on('data',d=>{try{const j=JSON.parse(d);process.stdout.write(j.tool_response?.file_path||j.tool_input?.file_path||'')}catch(e){}})\" | { read -r f; case \"$f\" in *.ts|*.tsx) npx tsc --noEmit ;; *.rs) cargo check ;; esac; } 2>/dev/null || true",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"process.stdin.on('data',d=>{try{const j=JSON.parse(d);process.stdout.write(j.tool_input?.file_path||'')}catch(e){}})\" | { read -r f; case \"$f\" in *tauri.conf.json*) echo '{\"systemMessage\":\"正在修改 tauri.conf.json，这是 Tauri 关键配置文件，请确认修改正确\"}' ;; esac; }",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

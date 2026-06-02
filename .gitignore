@@ -1,0 +1,21 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+
+# Tauri / Rust
+src-tauri/target/
+src-tauri/gen/
+
+# LibreOffice Portable (bundled by CI/build script, ~600MB)
+src-tauri/libreoffice/*
+!src-tauri/libreoffice/.gitkeep
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
