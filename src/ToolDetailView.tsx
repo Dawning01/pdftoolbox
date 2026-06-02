@@ -41,6 +41,8 @@ import {
   SplitSquareHorizontal,
   Terminal,
   HeartPulse,
+  Globe,
+  Signature,
 } from 'lucide-react';
 import { Tool } from './types';
 import { invoke } from '@tauri-apps/api/core';
@@ -274,6 +276,22 @@ const CMD_MAP: Record<string, CmdConfig> = {
     cmd: 'generate_password',
     getArgs: (_files, ui) => ({ length: ui.pwdLength || 16 }),
   },
+  'web-to-pdf': {
+    cmd: 'web_to_pdf',
+    getArgs: (_files, ui) => ({ url: ui.webUrl || 'https://example.com' }),
+  },
+  sign: {
+    cmd: 'sign_pdf',
+    getArgs: (files, ui) => ({
+      file: files[0],
+      signatureImage: ui.signatureImage || '',
+      page: ui.signPage || 1,
+      x: ui.signX || 100,
+      y: ui.signY || 100,
+      width: ui.signWidth || 200,
+      height: ui.signHeight || 80,
+    }),
+  },
   repair: {
     cmd: 'repair_pdf',
     getArgs: (files) => ({ file: files[0] }),
@@ -370,6 +388,8 @@ export const ToolDetailView: React.FC<ToolDetailViewProps> = ({ tool, onBack, ic
   const isViewer = tool.id === 'viewer';
   const isPwdGen = tool.id === 'pwd-generator';
   const isQrGen = tool.id === 'qr-generator';
+  const isWebToPdf = tool.id === 'web-to-pdf';
+  const isSign = tool.id === 'sign';
   const cmdConfig = isViewer ? null : CMD_MAP[tool.id];
 
   const handleSelectFiles = async () => {
@@ -1135,6 +1155,101 @@ export const ToolDetailView: React.FC<ToolDetailViewProps> = ({ tool, onBack, ic
           </SettingsPanel>
         );
 
+      case 'web-to-pdf':
+        return (
+          <SettingsPanel icon={Globe} color="blue" title="网页转 PDF">
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <span className="text-xs text-zinc-500">网页地址 URL</span>
+                <input
+                  type="url"
+                  defaultValue="https://example.com"
+                  placeholder="输入网页 URL..."
+                  className="w-full text-sm bg-zinc-50 border border-zinc-100 rounded-xl py-2 px-3 focus:ring-2 focus:ring-blue-500"
+                  onChange={(e) => updateSetting('webUrl', e.target.value)}
+                />
+              </div>
+              <div className="p-3 bg-amber-50 rounded-xl">
+                <p className="text-[10px] text-amber-700 font-medium flex items-center gap-1">
+                  <Globe className="w-3 h-3 flex-shrink-0" />
+                  需要联网获取网页内容
+                </p>
+                <p className="text-[10px] text-amber-600 mt-1">
+                  转换质量取决于网页结构和系统上的 LibreOffice 引擎。
+                </p>
+              </div>
+            </div>
+          </SettingsPanel>
+        );
+
+      case 'sign':
+        return (
+          <SettingsPanel icon={Signature} color="rose" title="签署设置">
+            <div className="space-y-4">
+              {/* 签名图片选择 */}
+              <div className="space-y-1">
+                <span className="text-xs text-zinc-500">签名图片 (PNG/JPG)</span>
+                <button
+                  onClick={async () => {
+                    const selected = await dialogOpen({
+                      multiple: false,
+                      filters: [{ name: '签名图片', extensions: ['png', 'jpg', 'jpeg'] }],
+                      title: '选择签名图片',
+                    });
+                    if (selected) {
+                      const path = Array.isArray(selected) ? selected[0] : selected;
+                      updateSetting('signatureImage', path);
+                    }
+                  }}
+                  className="w-full py-3 bg-zinc-50 border-2 border-dashed border-zinc-200 rounded-xl text-xs text-zinc-500 hover:border-rose-300 hover:bg-rose-50 transition-all"
+                >
+                  {settings.signatureImage ? (
+                    <span className="text-rose-600 font-medium truncate block px-2">
+                      {fileNameFromPath(settings.signatureImage as string)}
+                    </span>
+                  ) : (
+                    <span>点击选择签名图片</span>
+                  )}
+                </button>
+              </div>
+
+              {/* 位置设置 */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <span className="text-[10px] text-zinc-400">页码</span>
+                  <input type="number" min={1} defaultValue={1}
+                    className="w-full text-xs bg-zinc-50 border border-zinc-100 rounded-lg py-2 px-3 focus:ring-2 focus:ring-rose-500"
+                    onChange={e => updateSetting('signPage', parseInt(e.target.value) || 1)} />
+                </div>
+                <div className="space-y-1">
+                  <span className="text-[10px] text-zinc-400">X 位置</span>
+                  <input type="number" defaultValue={100}
+                    className="w-full text-xs bg-zinc-50 border border-zinc-100 rounded-lg py-2 px-3 focus:ring-2 focus:ring-rose-500"
+                    onChange={e => updateSetting('signX', parseFloat(e.target.value) || 0)} />
+                </div>
+                <div className="space-y-1">
+                  <span className="text-[10px] text-zinc-400">Y 位置</span>
+                  <input type="number" defaultValue={100}
+                    className="w-full text-xs bg-zinc-50 border border-zinc-100 rounded-lg py-2 px-3 focus:ring-2 focus:ring-rose-500"
+                    onChange={e => updateSetting('signY', parseFloat(e.target.value) || 0)} />
+                </div>
+                <div className="space-y-1">
+                  <span className="text-[10px] text-zinc-400">宽度</span>
+                  <input type="number" min={1} defaultValue={200}
+                    className="w-full text-xs bg-zinc-50 border border-zinc-100 rounded-lg py-2 px-3 focus:ring-2 focus:ring-rose-500"
+                    onChange={e => updateSetting('signWidth', parseFloat(e.target.value) || 1)} />
+                </div>
+                <div className="space-y-1">
+                  <span className="text-[10px] text-zinc-400">高度</span>
+                  <input type="number" min={1} defaultValue={80}
+                    className="w-full text-xs bg-zinc-50 border border-zinc-100 rounded-lg py-2 px-3 focus:ring-2 focus:ring-rose-500"
+                    onChange={e => updateSetting('signHeight', parseFloat(e.target.value) || 1)} />
+                </div>
+              </div>
+            </div>
+          </SettingsPanel>
+        );
+
       default:
         return null;
     }
@@ -1712,7 +1827,7 @@ export const ToolDetailView: React.FC<ToolDetailViewProps> = ({ tool, onBack, ic
                 {renderSpecificSettings()}
 
                 {/* File Selection */}
-                {!isPwdGen && !isQrGen && (
+                {!isPwdGen && !isQrGen && !isWebToPdf && (
                   <div
                     className="relative border-2 border-dashed border-zinc-200 rounded-3xl p-12 text-center transition-all hover:border-zinc-300 hover:bg-zinc-50/50 cursor-pointer"
                     onClick={handleSelectFiles}
@@ -1730,7 +1845,7 @@ export const ToolDetailView: React.FC<ToolDetailViewProps> = ({ tool, onBack, ic
                 )}
 
                 {/* File List */}
-                {!isPwdGen && !isQrGen && filePaths.length > 0 && (
+                {!isPwdGen && !isQrGen && !isWebToPdf && filePaths.length > 0 && (
                   <motion.div
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -1785,10 +1900,10 @@ export const ToolDetailView: React.FC<ToolDetailViewProps> = ({ tool, onBack, ic
 
                 {/* Process Button */}
                 <button
-                  disabled={(filePaths.length === 0 && !isPwdGen && !isQrGen) || isProcessing}
+                  disabled={(filePaths.length === 0 && !isPwdGen && !isQrGen && !isWebToPdf) || isProcessing}
                   onClick={handleProcess}
                   className={`w-full py-4 rounded-2xl font-bold text-lg shadow-xl transition-all flex items-center justify-center gap-3 ${
-                    (filePaths.length > 0 || isPwdGen || isQrGen) && !isProcessing
+                    (filePaths.length > 0 || isPwdGen || isQrGen || isWebToPdf) && !isProcessing
                       ? 'bg-zinc-900 text-white hover:bg-zinc-800 shadow-zinc-200'
                       : 'bg-zinc-100 text-zinc-400 cursor-not-allowed'
                   }`}

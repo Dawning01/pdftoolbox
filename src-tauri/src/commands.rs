@@ -493,3 +493,32 @@ pub fn generate_password(length: Option<u8>) -> Result<String, String> {
         .collect();
     Ok(password)
 }
+
+// ─── Web to PDF / 网页转 PDF ───
+
+/// 网页转 PDF：通过 ureq 获取 URL 的 HTML 内容，使用 LibreOffice 引擎渲染为 PDF
+/// 注意：涉及联网请求，前端需提示用户
+#[tauri::command]
+pub fn web_to_pdf(url: String) -> Result<String, String> {
+    let output = pdf_ops::temp_path("pdf");
+    pdf_ops::web_to_pdf(&url, &output)?;
+    Ok(output)
+}
+
+// ─── Sign PDF / PDF 签署 ───
+
+/// 签署 PDF：将签名图片叠加到指定页面的指定位置，支持 PNG/JPG 格式
+#[tauri::command]
+pub fn sign_pdf(
+    file: String,
+    signature_image: String,
+    page: u32,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+) -> Result<String, String> {
+    let output = pdf_ops::temp_path("pdf");
+    pdf_ops::sign_pdf(&file, &output, &signature_image, page, x, y, width, height)?;
+    Ok(output)
+}

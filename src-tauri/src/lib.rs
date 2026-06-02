@@ -79,6 +79,8 @@ pub fn run() {
             commands::compare_pdfs,
             commands::markdown_to_pdf,
             commands::generate_password,
+            commands::web_to_pdf,
+            commands::sign_pdf,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
